@@ -1,0 +1,26 @@
+{
+  "skills": {
+    "motionsites-web-builder": {
+      "commit": "325d8ba22464cd21de405968d17f7bf1e4ab22ac",
+      "computedHash": "62f9e38fa52147d2540de21f201addeac1b4f1bbd41879f0e60c1436de5448c7",
+      "skillPath": "plugins/motionsites-web-builder/skills/motionsites-web-builder/SKILL.md",
+      "source": "Motionsites-AI/claude-skill",
+      "sourceType": "github"
+    },
+    "professional": {
+      "commit": "f631a09b4fcc0166f2e2c1a8c81906ef680c57e8",
+      "computedHash": "f16dbe676074f07dc7b66b1ff0e5920e8943c309d114fe497fbd196045900330",
+      "skillPath": "skills/professional/SKILL.md",
+      "source": "bergside/awesome-design-skills",
+      "sourceType": "github"
+    },
+    "web-design-guidelines": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "5994e4cfd86144903d2ba750f862b9e36af15e3297aac983679e347b99f6cb71",
+      "skillPath": "skills/web-design-guidelines/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

@@ -1,0 +1,9 @@
+{
+  "projectId": "divine-scene-12258715",
+  "branchId": "br-gentle-night-brwlvhdn",
+  "branchName": "briefready-integration-test",
+  "endpointHost": "ep-quiet-sky-brx20vvz.c-6.ap-southeast-1.aws.neon.tech",
+  "productionBranchId": "br-gentle-tree-brfe9mqt",
+  "productionEndpointHost": "ep-autumn-flower-brz3otrl.c-6.ap-southeast-1.aws.neon.tech",
+  "databaseName": "neondb"
+}

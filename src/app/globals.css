@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f7f6f1;
+  --color-surface: #ffffff;
+  --color-ink: #1d2025;
+  --color-soft: #535963;
+  --color-line: #d9d6cc;
+  --color-blue: #1c46d9;
+  --color-blue-deep: #13329f;
+  --color-teal: #0a6e62;
+  --color-teal-wash: #d5eee8;
+  --color-amber: #8a5200;
+  --color-amber-wash: #ffe9b0;
+  --color-red: #a92a1f;
+  --color-red-wash: #fbe5e2;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk Variable", var(--font-geist-sans), sans-serif;
+  --font-marker: "Permanent Marker", cursive;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+}
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+:focus-visible {
+  outline: 3px solid var(--color-blue);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .wrap {
+    @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
+  }
+  .btn {
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-transparent px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply bg-blue text-white hover:bg-blue-deep;
+  }
+  .btn-secondary {
+    @apply border-line bg-surface text-ink hover:border-ink;
+  }
+  .btn-quiet {
+    @apply text-soft hover:bg-ink/5 hover:text-ink;
+  }
+  .icon-btn {
+    @apply inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-soft hover:bg-ink/5 hover:text-ink;
+  }
+  .field {
+    @apply w-full min-w-0 rounded-md border border-line bg-surface px-3 py-2 text-base text-ink hover:border-soft;
+  }
+
+  /* Three statuses, three line styles, so colour is never the only cue. */
+  .mark-confirmed {
+    background: var(--color-teal-wash);
+    border-bottom: 2px solid var(--color-teal);
+  }
+  .mark-unclear {
+    background: var(--color-amber-wash);
+    text-decoration: underline wavy var(--color-amber);
+    text-underline-offset: 4px;
+  }
+  mark {
+    color: inherit;
+    padding: 0.05em 0;
+    box-decoration-break: clone;
+  }
+  .mark-active {
+    outline: 3px solid var(--color-blue);
+    outline-offset: 1px;
+  }
+}
+
+/* A hand-drawn stroke under one phrase on the landing page. */
+.stroke-note {
+  display: inline-block;
+  font-family: var(--font-marker);
+  color: var(--color-blue);
+  transform: rotate(-3deg);
+}
+
+textarea.autosize {
+  field-sizing: content;
+  resize: vertical;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
