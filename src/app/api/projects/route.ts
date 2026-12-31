@@ -25,7 +25,7 @@ export async function GET(request: Request) {
   const maxBudget = maxBudgetParam !== null && Number.isSafeInteger(maxBudgetParam) && maxBudgetParam >= 0 ? maxBudgetParam : null;
   try {
     const rows = await sqlClient()`
-      SELECT p.id, p.category, p.title, p.approved_brief AS "approvedBrief", p.budget_min AS "budgetMin",
+      SELECT p.id, p.category, p.title, p.budget_min AS "budgetMin",
         p.budget_max AS "budgetMax", p.timeline, p.work_arrangement AS "workArrangement", p.status,
         p.created_at AS "createdAt", a.display_name AS "clientName",
         (SELECT count(*)::int FROM freelancer_profiles fp
@@ -39,7 +39,20 @@ export async function GET(request: Request) {
         AND (${maxBudget}::integer IS NULL OR p.budget_min IS NULL OR p.budget_min <= ${maxBudget})
       ORDER BY p.updated_at DESC LIMIT 100
     `;
-    return NextResponse.json({ projects: rows }, { headers: { "Cache-Control": "no-store" } });
+    const projects = rows.map((project) => ({
+      id: project.id,
+      category: project.category,
+      title: project.title,
+      budgetMin: project.budgetMin,
+      budgetMax: project.budgetMax,
+      timeline: project.timeline,
+      workArrangement: project.workArrangement,
+      status: project.status,
+      createdAt: project.createdAt,
+      clientName: project.clientName,
+      availableFreelancers: project.availableFreelancers,
+    }));
+    return NextResponse.json({ projects }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     console.error("project discovery failed");
     return NextResponse.json({ error: "Project discovery is unavailable right now." }, { status: 503 });

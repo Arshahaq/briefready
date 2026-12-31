@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { selectedProvider } from "@/lib/analysis-provider";
+import { selectedProvider } from "@/lib/analysis-provider-config";
 
 export const runtime = "nodejs";
 

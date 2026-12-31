@@ -44,7 +44,7 @@ test("applies pending migrations and records them in one transaction", async () 
     createPool: () => fake.pool,
   });
 
-  expect(applied).toEqual(["0001_analysis_sessions.sql", "0002_checklist_state.sql", "0003_marketplace.sql", "0004_project_clarifications.sql"]);
+  expect(applied).toEqual(["0001_analysis_sessions.sql", "0002_checklist_state.sql", "0003_marketplace.sql", "0004_project_clarifications.sql", "0005_project_messaging.sql"]);
   expect(fake.calls[0]).toBe("BEGIN");
   expect(fake.calls.some((call) => call.startsWith("SELECT pg_advisory_xact_lock"))).toBe(true);
   expect(fake.calls.some((call) => call.startsWith("CREATE TABLE IF NOT EXISTS briefready_schema_migrations"))).toBe(true);
@@ -54,6 +54,7 @@ test("applies pending migrations and records them in one transaction", async () 
   expect(fake.calls.some((call) => call.startsWith("CREATE TABLE IF NOT EXISTS accounts"))).toBe(true);
   expect(fake.calls.some((call) => call.startsWith("CREATE TABLE IF NOT EXISTS marketplace_projects"))).toBe(true);
   expect(fake.calls.some((call) => call.startsWith("CREATE TABLE IF NOT EXISTS project_clarifications"))).toBe(true);
+  expect(fake.calls.some((call) => call.startsWith("CREATE TABLE IF NOT EXISTS project_conversations"))).toBe(true);
   expect(fake.calls.some((call) => call.startsWith("INSERT INTO briefready_schema_migrations"))).toBe(true);
   expect(fake.calls.at(-1)).toBe("COMMIT");
   expect(fake.isReleased()).toBe(true);
@@ -81,7 +82,7 @@ test("applies only migrations that are not recorded yet", async () => {
     createPool: () => fake.pool,
   });
 
-  expect(applied).toEqual(["0004_project_clarifications.sql"]);
+  expect(applied).toEqual(["0004_project_clarifications.sql", "0005_project_messaging.sql"]);
   expect(fake.calls.some((call) => call.startsWith("CREATE TABLE IF NOT EXISTS analysis_sessions"))).toBe(false);
   expect(fake.calls.at(-1)).toBe("COMMIT");
   expect(fake.isReleased()).toBe(true);

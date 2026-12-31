@@ -1,11 +1,10 @@
 import { AnalysisError } from "./analysis-error";
 import { runGemini } from "./gemini";
 import { runGroq } from "./groq";
+import { selectedProvider } from "./analysis-provider-config";
 import type { ModelOutput, PolishedBriefOutput } from "./schema";
 
-export function selectedProvider(): string {
-  return process.env.AI_PROVIDER?.trim().toLowerCase() || "groq";
-}
+export { selectedProvider } from "./analysis-provider-config";
 
 export async function runAnalysisModel(request: string): Promise<ModelOutput> {
   const provider = selectedProvider();

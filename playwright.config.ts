@@ -31,5 +31,11 @@ export default defineConfig({
       env: { ...env, GROQ_API_KEY: "", GEMINI_API_KEY: "test-key", GEMINI_BASE_URL: "http://127.0.0.1:4010" },
       reuseExistingServer: false,
     },
+    {
+      command: "npx next start -p 3104",
+      url: "http://127.0.0.1:3104",
+      env: { ...env, BRIEFREADY_MAINTENANCE_MODE: "1", BRIEFREADY_SMOKE_TEST_TOKEN: "local-smoke-test-token" },
+      reuseExistingServer: false,
+    },
   ],
 });

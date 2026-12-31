@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { AuthUser } from "@/lib/auth";
 import { STATUS_LABEL } from "@/lib/brief";
-import type { EditableBrief } from "@/lib/session-types";
+import type { ProjectDetailView } from "@/lib/public-project";
 
 type Proposal = { id: string; coverNote: string; proposedAmount: number | null; deliveryDays: number | null; portfolioUrl: string | null; status: string; freelancerId: string; freelancerName: string; headline: string; skills: string[]; bio: string; experienceLevel: string };
-type Project = { id: string; clientId: string; title: string; category: string; originalRequest: string; approvedBrief: EditableBrief; budgetMin: number | null; budgetMax: number | null; timeline: string; workArrangement: string; status: string; clientName: string; availableFreelancers: number; myProposal: { id: string; status: string } | null };
+type Project = ProjectDetailView;
 type Activity = { type: string; body: string; createdAt: string; authorName: string };
+type ProjectDetailsResponse = { project: Project; proposals: Proposal[]; activity: Activity[]; clarifications?: Record<string, string>; error?: string };
 const states: Record<string, string> = { draft: "Draft", published: "Open for proposals", in_progress: "In progress", completed: "Completed", cancelled: "Cancelled" };
 
 function freelancerQuestion(text: string, answered = false): string {
@@ -72,6 +74,7 @@ function clarificationTopic(text: string): string | null {
 }
 
 export function ProjectDetail({ projectId, user }: { projectId: string; user: AuthUser | null }) {
+  const router = useRouter();
   const [project, setProject] = useState<Project | null>(null);
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [activity, setActivity] = useState<Activity[]>([]);
@@ -88,14 +91,14 @@ export function ProjectDetail({ projectId, user }: { projectId: string; user: Au
   const [portfolioUrl, setPortfolioUrl] = useState("");
   const [updateText, setUpdateText] = useState("");
   const [proposalMessage, setProposalMessage] = useState("");
-  const isOwner = Boolean(user && project?.clientId === user.id);
+  const isOwner = Boolean(user?.role === "client" && project?.viewer === "client" && project.clientId === user.id);
   async function refresh() {
     const response = await fetch(`/api/projects/${projectId}`, { cache: "no-store" });
-    const body = await response.json();
+    const body = await response.json() as ProjectDetailsResponse;
     if (!response.ok) throw new Error(body.error ?? "Project not found.");
     setProject(body.project); setProposals(body.proposals); setActivity(body.activity); setClarifications(body.clarifications ?? {});
   }
-  useEffect(() => { let active = true; fetch(`/api/projects/${projectId}`, { cache: "no-store" }).then(async (response) => { const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Project not found."); if (active) { setProject(body.project); setProposals(body.proposals); setActivity(body.activity); setClarifications(body.clarifications ?? {}); } }).catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : "Project not found."); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [projectId]);
+  useEffect(() => { let active = true; fetch(`/api/projects/${projectId}`, { cache: "no-store" }).then(async (response) => { const body = await response.json() as ProjectDetailsResponse; if (!response.ok) throw new Error(body.error ?? "Project not found."); if (active) { setProject(body.project); setProposals(body.proposals); setActivity(body.activity); setClarifications(body.clarifications ?? {}); } }).catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : "Project not found."); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [projectId]);
   async function submitProposal(event: React.FormEvent) {
     event.preventDefault(); setPending(true); setProposalMessage("");
     try { const response = await fetch(`/api/projects/${projectId}/proposals`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ coverNote: note, proposedAmount: amount ? Number(amount) : null, deliveryDays: days ? Number(days) : null, portfolioUrl: portfolioUrl || null }) }); const body = await response.json(); if (!response.ok) throw new Error(body.error); setProposalMessage("Your proposal was submitted."); await refresh(); }
@@ -108,7 +111,7 @@ export function ProjectDetail({ projectId, user }: { projectId: string; user: Au
   }
   async function accept(proposalId: string) {
     setPending(true); setError("");
-    try { const response = await fetch(`/api/proposals/${proposalId}/accept`, { method: "POST" }); const body = await response.json(); if (!response.ok) throw new Error(body.error); await refresh(); }
+    try { const response = await fetch(`/api/proposals/${proposalId}/accept`, { method: "POST" }); const body = await response.json(); if (!response.ok) throw new Error(body.error); await refresh(); router.push(`/messages/${body.project.conversationId}`); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Proposal could not be accepted."); } finally { setPending(false); }
   }
   async function complete() {
@@ -146,46 +149,75 @@ export function ProjectDetail({ projectId, user }: { projectId: string; user: Au
   if (loading) return <div className="wrap py-12"><p role="status">Loading project…</p></div>;
   if (error && !project) return <div className="wrap py-12"><p role="alert" className="text-red">{error}</p><Link className="btn btn-secondary mt-4" href="/projects">Back to projects</Link></div>;
   if (!project) return null;
-  const brief = project.approvedBrief;
+  const brief = project.viewer === "client" ? project.approvedBrief : null;
+  const freelancerBrief = project.viewer === "public" ? project.approvedBrief : null;
   const seenTopics = new Set<string>();
-  const openItems = brief.sections.flatMap((section) => section.items.filter((item) => item.status === "open")).filter((item) => {
+  const openItems = brief?.sections.flatMap((section) => section.items.filter((item) => item.status === "open")).filter((item) => {
     const topic = clarificationTopic(item.text);
     if (!topic) return true;
     if (seenTopics.has(topic)) return false;
     seenTopics.add(topic);
     return true;
-  });
+  }) ?? [];
   const hasUnansweredClarifications = openItems.some((item) => !clarifications[item.id]);
-  const briefSections = brief.sections
+  const briefSections = brief?.sections
     .map((section) => ({ ...section, items: section.items.filter((item) => item.status !== "open") }))
-    .filter((section) => section.items.length > 0);
+    .filter((section) => section.items.length > 0) ?? [];
   return <div className="wrap py-8 sm:py-12">
     <Link href="/projects" className="text-blue text-sm font-semibold underline">← Back to projects</Link>
     <div className="mt-5 grid gap-8 lg:grid-cols-[1fr_20rem]">
       <main className="min-w-0"><p className="text-blue text-sm font-semibold">{project.category} · {states[project.status] ?? project.status}</p><h1 className="mt-2 text-4xl font-bold">{project.title}</h1><p className="text-soft mt-3">Posted by {project.clientName}</p>
         <section className="bg-surface border-line mt-6 rounded-lg border p-5 sm:p-7">
           <h2 className="text-2xl font-bold">Project brief</h2>
-          <p className="mt-4 font-semibold">{brief.title || project.title}</p>
-          <div className="mt-6 space-y-5">
-            {briefSections.map((section) => (
+          {isOwner && project.viewer === "client" && <div className="bg-ink/5 border-line mt-4 rounded-md border p-4">
+            <h3 className="font-bold">Original project request</h3>
+            <p className="text-soft mt-2 whitespace-pre-wrap text-sm">{project.originalRequest}</p>
+          </div>}
+          {isOwner && brief && <>
+            <p className="mt-4 font-semibold">{brief.title || project.title}</p>
+            <div className="mt-6 space-y-5">
+              {briefSections.map((section) => (
+                <section key={section.id}>
+                  <h3 className="font-bold">{section.title}</h3>
+                  <ul className="mt-2 space-y-3">
+                    {section.items.map((item) => (
+                      <li key={item.id}>
+                        <p className="text-soft text-sm">{item.text}</p>
+                        <p className="text-soft mt-1 text-xs font-semibold">
+                          {STATUS_LABEL[item.status]}
+                          {item.quote && item.status === "confirmed" && <span className="font-normal">. Your request says “{item.quote}”</span>}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          </>}
+          {!isOwner && freelancerBrief && <div className="mt-6 space-y-6">
+            {freelancerBrief.sections.map((section) => (
               <section key={section.id}>
                 <h3 className="font-bold">{section.title}</h3>
-                <ul className="mt-2 space-y-3">
-                  {section.items.map((item) => (
-                    <li key={item.id}>
-                      <p className="text-soft text-sm">{item.text}</p>
-                      <p className="text-soft mt-1 text-xs font-semibold">
-                        {STATUS_LABEL[item.status]}
-                        {item.quote && item.status === "confirmed" && <span className="font-normal">. Your request says “{item.quote}”</span>}
-                      </p>
-                    </li>
-                  ))}
+                <ul className="mt-2 list-disc space-y-2 pl-5">
+                  {section.items.map((item) => <li key={item.id} className="text-soft text-sm">{item.text}</li>)}
                 </ul>
               </section>
             ))}
-          </div>
+          </div>}
+          {!isOwner && freelancerBrief && freelancerBrief.sections.length === 0 && <p className="text-soft mt-4 text-sm">The client hasn’t added approved project requirements yet.</p>}
         </section>
-        {openItems.length > 0 && <section className="bg-surface border-line mt-5 rounded-lg border p-5 sm:p-7">
+        {!isOwner && freelancerBrief && freelancerBrief.clarifications.length > 0 && <section className="bg-surface border-line mt-5 rounded-lg border p-5 sm:p-7">
+          <h2 className="text-2xl font-bold">Client clarifications</h2>
+          <ul className="mt-4 list-disc space-y-3 pl-5">
+            {freelancerBrief.clarifications.map((clarification) => (
+              <li key={clarification.id}>
+                <p className="font-semibold">{clarification.topic}</p>
+                <p className="text-soft mt-1 text-sm">{clarification.answer}</p>
+              </li>
+            ))}
+          </ul>
+        </section>}
+        {isOwner && openItems.length > 0 && <section className="bg-surface border-line mt-5 rounded-lg border p-5 sm:p-7">
           <div className="max-w-2xl">
             <h2 className="text-2xl font-bold">{isOwner ? "Help freelancers understand the project" : hasUnansweredClarifications ? "A few details are still open" : "Client clarifications"}</h2>
             <p className="text-soft mt-2">{isOwner

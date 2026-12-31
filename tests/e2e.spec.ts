@@ -35,11 +35,17 @@ test("sign-in shows validation feedback and safe server errors while retaining v
 });
 
 test("client and freelancer dashboards redirect unauthenticated visitors to sign in", async ({ page }) => {
-  for (const path of ["/client", "/freelancer", "/analyze", "/client/projects/new"]) {
+  for (const path of ["/client", "/freelancer", "/analyze", "/client/projects/new", "/messages"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/sign-in$/);
     await expect(page.getByRole("heading", { name: /sign in to briefready/i })).toBeVisible();
   }
+});
+
+test("private conversation routes redirect unauthenticated visitors before rendering a thread", async ({ page }) => {
+  await page.goto("/messages/fdc4e79a-2d60-4f82-9338-a5dafbc8b683");
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await expect(page.getByRole("heading", { name: /sign in to briefready/i })).toBeVisible();
 });
 
 test("project discovery is public, filter controls work, and unavailable data is explained", async ({ page }) => {
@@ -53,28 +59,23 @@ test("project discovery is public, filter controls work, and unavailable data is
   await expect(page.getByLabel("Search projects")).toHaveValue("branding");
 });
 
-test("published project brief renders its sections and item text instead of object data", async ({ page }) => {
+test("freelancer project detail renders only the public brief and approved clarifications", async ({ page }) => {
   const projectId = "76bcb687-96e3-4067-b462-3cb4448b97f0";
+  const originalRequest = "I want a freelancer to create a web with a cool landing page and a database.";
   await page.route(`**/api/projects/${projectId}`, (route) => route.fulfill({
     json: {
       project: {
         id: projectId,
-        clientId: "client-id",
+        viewer: "public",
         title: "Brand collection",
         category: "Web Development",
-        originalRequest: "Build a shop",
         approvedBrief: {
-          title: "Brand Website",
-          sections: [{
-            id: "overview",
-            title: "Project Overview",
-            items: [
-              { id: "overview-1", text: "Build an online shop for shoes and bags.", status: "confirmed", quote: "Sell shoes and bags" },
-              { id: "animation-question", text: "Please clarify “many animations in it”: What types and frequency of animations are required?", status: "open" },
-              { id: "duplicate-animation-question", text: "Please answer for your project: For your project, what types and frequency of animations do you want?", status: "open" },
-              { id: "stack-question", text: "Please clarify “preferred technology stack”: Which front-end and back-end technologies should be used?", status: "open" },
-            ],
-          }],
+          sections: [
+            { id: "section-1", title: "Project overview", items: [{ id: "item-1", text: "Build an online shop for shoes and bags." }] },
+            { id: "section-2", title: "Confirmed requirements", items: [{ id: "item-2", text: "Include a database." }] },
+            { id: "section-3", title: "Deliverables", items: [{ id: "item-3", text: "A mobile-friendly online store." }] },
+          ],
+          clarifications: [{ id: "clarification-1", topic: "Platform and technology", answer: "Use Next.js with TypeScript and PostgreSQL." }],
         },
         budgetMin: null,
         budgetMax: null,
@@ -87,19 +88,23 @@ test("published project brief renders its sections and item text instead of obje
       },
       proposals: [],
       activity: [],
-      clarifications: { "stack-question": "Use Next.js with TypeScript and PostgreSQL." },
     },
   }));
   await page.goto(`/projects/${projectId}`);
-  await expect(page.getByRole("heading", { name: "Project Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Project overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Confirmed requirements" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Deliverables" })).toBeVisible();
   await expect(page.getByText("Build an online shop for shoes and bags.")).toBeVisible();
-  await expect(page.getByText("Confirmed. Your request says “Sell shoes and bags”")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "A few details are still open" })).toBeVisible();
-  await expect(page.getByText(/The brief mentions “many animations”, but the client hasn’t specified what types and frequency of animations are required\./)).toHaveCount(1);
-  await expect(page.getByText("The brief mentions “preferred technology stack”.")).toBeVisible();
+  await expect(page.getByText("Include a database.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Client clarifications" })).toBeVisible();
   await expect(page.getByText("Use Next.js with TypeScript and PostgreSQL.")).toBeVisible();
+  await expect(page.getByText("Confirmed. Your request says", { exact: false })).toHaveCount(0);
+  await expect(page.getByText("Sell shoes and bags", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Summary, check before sending", { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/Please clarify|To be confirmed|Suggested, needs client approval/)).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText(originalRequest);
   await expect(page.locator("body")).not.toContainText("To be confirmed");
-  await expect(page.locator("body")).not.toContainText('{"id":"overview"');
+  await expect(page.locator("body")).not.toContainText('"quote"');
   await page.screenshot({ path: "test-results/briefready-project-detail.png", fullPage: true });
   await page.setViewportSize({ width: 360, height: 800 });
   const dimensions = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));

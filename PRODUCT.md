@@ -7,8 +7,8 @@ BriefReady helps a client clarify a project request, approve a structured brief,
 ## Roles and access
 
 - **Public:** landing page, sign-up, sign-in, public project discovery.
-- **Client:** own dashboard, create and clarify projects, approve/publish briefs, compare proposals, award one proposal, and mark awarded work complete.
-- **Freelancer:** own dashboard/profile, browse published projects, submit proposals, and view awarded work.
+- **Client:** own dashboard, create and clarify projects, approve/publish briefs, compare proposals, award one proposal, message the accepted freelancer, and mark awarded work complete.
+- **Freelancer:** own dashboard/profile, browse published projects, submit proposals, view awarded work, and message the client after acceptance.
 - Every server route checks the authenticated account role and ownership. Session UUIDs are not authorization.
 
 ## Core route map
@@ -22,6 +22,8 @@ BriefReady helps a client clarify a project request, approve a structured brief,
 | `/client/projects/[projectId]` | Approved brief, relevant freelancer count, proposals, award/workspace |
 | `/freelancer` | Profile, discovery, proposals, and awarded work |
 | `/projects/[projectId]` | Published project detail and proposal action |
+| `/messages` | Authenticated conversation inbox with unread counts |
+| `/messages/[conversationId]` | Private project-linked message thread |
 | `/analyze` | Existing standalone analysis workspace retained for compatibility |
 
 ## Core entities and state
@@ -31,7 +33,11 @@ BriefReady helps a client clarify a project request, approve a structured brief,
 - Analysis session explicitly linked to its owning client and, when published, its marketplace project.
 - Project: `draft → published → in_progress → completed`, with `cancelled` as a terminal alternative.
 - Proposal: `submitted → accepted | not_selected | withdrawn`; accepting one proposal awards the project and closes other submissions transactionally.
+- Project conversation: created atomically when a proposal is accepted; unique per project/accepted proposal and restricted to that project's client and accepted freelancer.
+- Message and receipt: bounded text, server timestamp, recipient delivery timestamp, and recipient read timestamp; unread counts are derived from unread receipts.
 - Project activity: append-only author, timestamp, event type, and concise text.
+
+Conversation lists and active threads use visible-tab polling with immediate refresh on focus. The current notification scope is in-app unread badges and notices; no email or push delivery service is configured.
 
 ## Availability matching
 

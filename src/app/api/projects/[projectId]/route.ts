@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/auth";
 import { neon } from "@neondatabase/serverless";
 import { isValidSessionId } from "@/lib/session-store";
+import { serializeProjectDetail, type ProjectDetailRecord } from "@/lib/public-project";
 
 export const runtime = "nodejs";
 
@@ -12,8 +13,11 @@ export async function GET(_request: Request, context: RouteContext<"/api/project
   const url = process.env.DATABASE_URL;
   if (!url) return NextResponse.json({ error: "Project details are unavailable." }, { status: 503 });
   try {
-    const rows = await neon(url)`
-      SELECT p.id, p.client_id AS "clientId", p.category, p.title, p.original_request AS "originalRequest",
+    const sql = neon(url);
+    const rows = await sql`
+      SELECT p.id, p.client_id AS "clientId", p.category, p.title,
+        CASE WHEN p.client_id = ${user?.role === "client" ? user.id : null}::uuid
+          THEN p.original_request ELSE NULL END AS "originalRequest",
         p.approved_brief AS "approvedBrief", p.budget_min AS "budgetMin", p.budget_max AS "budgetMax",
         p.timeline, p.work_arrangement AS "workArrangement", p.status, p.created_at AS "createdAt",
         a.display_name AS "clientName",
@@ -27,30 +31,34 @@ export async function GET(_request: Request, context: RouteContext<"/api/project
       WHERE p.id = ${projectId}::uuid AND (p.status <> 'draft' OR p.client_id = ${user?.id ?? null}::uuid)
       LIMIT 1
     `;
-    const project = rows[0];
+    const project = rows[0] as ProjectDetailRecord | undefined;
     if (!project) return NextResponse.json({ error: "Project not found." }, { status: 404 });
-    let proposals: unknown[] = [];
-    if (user?.role === "client" && project.clientId === user.id) {
-      proposals = await neon(url)`
+    const isOwner = user?.role === "client" && project.clientId === user.id;
+    const proposalsPromise = isOwner
+      ? sql`
         SELECT pr.id, pr.cover_note AS "coverNote", pr.proposed_amount AS "proposedAmount", pr.delivery_days AS "deliveryDays",
           pr.portfolio_url AS "portfolioUrl", pr.status, pr.created_at AS "createdAt", a.id AS "freelancerId", a.display_name AS "freelancerName",
           fp.headline, fp.skills, fp.bio, fp.experience_level AS "experienceLevel"
         FROM project_proposals pr JOIN accounts a ON a.id = pr.freelancer_id JOIN freelancer_profiles fp ON fp.account_id = a.id
         WHERE pr.project_id = ${projectId}::uuid ORDER BY pr.created_at
-      `;
-    }
-    const activity = await neon(url)`
+      `
+      : Promise.resolve([]);
+    const [proposals, activity, clarificationRows] = await Promise.all([
+      proposalsPromise,
+      sql`
       SELECT pa.event_type AS type, pa.body, pa.created_at AS "createdAt", a.display_name AS "authorName"
       FROM project_activity pa JOIN accounts a ON a.id = pa.author_id
       WHERE pa.project_id = ${projectId}::uuid ORDER BY pa.created_at
-    `;
-    const clarificationRows = await neon(url)`
+      `,
+      sql`
       SELECT item_id AS "itemId", answer
       FROM project_clarifications
       WHERE project_id = ${projectId}::uuid
-    `;
+      `,
+    ]);
     const clarifications = Object.fromEntries(clarificationRows.map((row) => [row.itemId, row.answer]));
-    return NextResponse.json({ project, proposals, activity, clarifications }, { headers: { "Cache-Control": "no-store" } });
+    const payload = serializeProjectDetail(project, clarifications, user);
+    return NextResponse.json({ ...payload, proposals, activity }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     console.error("project detail failed");
     return NextResponse.json({ error: "Project details are unavailable right now." }, { status: 503 });

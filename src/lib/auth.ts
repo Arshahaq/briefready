@@ -1,6 +1,7 @@
 import "server-only";
 import { randomBytes, randomUUID, scrypt as scryptCallback, timingSafeEqual, createHash } from "node:crypto";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { neon } from "@neondatabase/serverless";
 
 const COOKIE_NAME = "briefready_session";
@@ -82,7 +83,7 @@ export async function startLoginSession(userId: string): Promise<void> {
   });
 }
 
-export async function currentUser(): Promise<AuthUser | null> {
+export const currentUser = cache(async (): Promise<AuthUser | null> => {
   const token = (await cookies()).get(COOKIE_NAME)?.value;
   if (!token || token.length > 80) return null;
   const tokenHash = createHash("sha256").update(token).digest("hex");
@@ -93,7 +94,7 @@ export async function currentUser(): Promise<AuthUser | null> {
     LIMIT 1
   `;
   return (rows[0] as AuthUser | undefined) ?? null;
-}
+});
 
 export async function endLoginSession(): Promise<void> {
   const jar = await cookies();

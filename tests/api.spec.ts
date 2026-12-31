@@ -53,3 +53,18 @@ test("invalid project identifiers are rejected without database access", async (
   const response = await request.get("/api/projects/not-a-uuid");
   expect(response.status()).toBe(404);
 });
+
+test("conversation APIs require authentication before reading or writing messages", async ({ request }) => {
+  const conversationId = "c2fd3ec8-f3d2-48a2-bcbb-e182df202205";
+  const messageId = "fdc4e79a-2d60-4f82-9338-a5dafbc8b683";
+  expect((await request.get("/api/conversations")).status()).toBe(401);
+  expect((await request.get(`/api/conversations/${conversationId}/messages`)).status()).toBe(401);
+  expect((await request.post(`/api/conversations/${conversationId}/messages`, post({ id: messageId, body: "Hello from an unauthenticated visitor." }))).status()).toBe(401);
+  expect((await request.post(`/api/conversations/${conversationId}/receipts`, post({ status: "read", messageIds: [messageId] }))).status()).toBe(401);
+});
+
+test("invalid conversation and message cursors are rejected before database access", async ({ request }) => {
+  expect((await request.get("/api/conversations/not-a-uuid/messages")).status()).toBe(404);
+  const conversationId = "c2fd3ec8-f3d2-48a2-bcbb-e182df202205";
+  expect((await request.get(`/api/conversations/${conversationId}/messages?before=invalid`)).status()).toBe(400);
+});
