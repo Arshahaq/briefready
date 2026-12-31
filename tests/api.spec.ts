@@ -37,6 +37,7 @@ test("profile and proposal mutations require a signed-in account", async ({ requ
   expect((await request.get("/api/profile")).status()).toBe(401);
   expect((await request.put("/api/profile", post({}))).status()).toBe(401);
   expect((await request.post("/api/projects/c2fd3ec8-f3d2-48a2-bcbb-e182df202205/proposals", post({}))).status()).toBe(401);
+  expect((await request.post("/api/projects/c2fd3ec8-f3d2-48a2-bcbb-e182df202205/clarifications", post({ itemId: "open-1", answer: "A clear answer." }))).status()).toBe(401);
   expect((await request.post("/api/proposals/c2fd3ec8-f3d2-48a2-bcbb-e182df202205/accept")).status()).toBe(401);
 });
 

@@ -68,7 +68,12 @@ test("published project brief renders its sections and item text instead of obje
           sections: [{
             id: "overview",
             title: "Project Overview",
-            items: [{ id: "overview-1", text: "Build an online shop for shoes and bags.", status: "confirmed", quote: "Sell shoes and bags" }],
+            items: [
+              { id: "overview-1", text: "Build an online shop for shoes and bags.", status: "confirmed", quote: "Sell shoes and bags" },
+              { id: "animation-question", text: "Please clarify “many animations in it”: What types and frequency of animations are required?", status: "open" },
+              { id: "duplicate-animation-question", text: "Please answer for your project: For your project, what types and frequency of animations do you want?", status: "open" },
+              { id: "stack-question", text: "Please clarify “preferred technology stack”: Which front-end and back-end technologies should be used?", status: "open" },
+            ],
           }],
         },
         budgetMin: null,
@@ -82,13 +87,24 @@ test("published project brief renders its sections and item text instead of obje
       },
       proposals: [],
       activity: [],
+      clarifications: { "stack-question": "Use Next.js with TypeScript and PostgreSQL." },
     },
   }));
   await page.goto(`/projects/${projectId}`);
   await expect(page.getByRole("heading", { name: "Project Overview" })).toBeVisible();
   await expect(page.getByText("Build an online shop for shoes and bags.")).toBeVisible();
-  await expect(page.getByText("Confirmed")).toBeVisible();
+  await expect(page.getByText("Confirmed. Your request says “Sell shoes and bags”")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "A few details are still open" })).toBeVisible();
+  await expect(page.getByText(/The brief mentions “many animations”, but the client hasn’t specified what types and frequency of animations are required\./)).toHaveCount(1);
+  await expect(page.getByText("The brief mentions “preferred technology stack”.")).toBeVisible();
+  await expect(page.getByText("Use Next.js with TypeScript and PostgreSQL.")).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("To be confirmed");
   await expect(page.locator("body")).not.toContainText('{"id":"overview"');
+  await page.screenshot({ path: "test-results/briefready-project-detail.png", fullPage: true });
+  await page.setViewportSize({ width: 360, height: 800 });
+  const dimensions = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+  expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.client);
+  await page.screenshot({ path: "test-results/briefready-project-detail-mobile.png", fullPage: true });
 });
 
 test("public landing page has no critical axe violations", async ({ page }) => {

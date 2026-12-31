@@ -44,7 +44,13 @@ export async function GET(_request: Request, context: RouteContext<"/api/project
       FROM project_activity pa JOIN accounts a ON a.id = pa.author_id
       WHERE pa.project_id = ${projectId}::uuid ORDER BY pa.created_at
     `;
-    return NextResponse.json({ project, proposals, activity }, { headers: { "Cache-Control": "no-store" } });
+    const clarificationRows = await neon(url)`
+      SELECT item_id AS "itemId", answer
+      FROM project_clarifications
+      WHERE project_id = ${projectId}::uuid
+    `;
+    const clarifications = Object.fromEntries(clarificationRows.map((row) => [row.itemId, row.answer]));
+    return NextResponse.json({ project, proposals, activity, clarifications }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     console.error("project detail failed");
     return NextResponse.json({ error: "Project details are unavailable right now." }, { status: 503 });

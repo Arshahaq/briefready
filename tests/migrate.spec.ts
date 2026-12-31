@@ -44,7 +44,7 @@ test("applies pending migrations and records them in one transaction", async () 
     createPool: () => fake.pool,
   });
 
-  expect(applied).toEqual(["0001_analysis_sessions.sql", "0002_checklist_state.sql", "0003_marketplace.sql"]);
+  expect(applied).toEqual(["0001_analysis_sessions.sql", "0002_checklist_state.sql", "0003_marketplace.sql", "0004_project_clarifications.sql"]);
   expect(fake.calls[0]).toBe("BEGIN");
   expect(fake.calls.some((call) => call.startsWith("SELECT pg_advisory_xact_lock"))).toBe(true);
   expect(fake.calls.some((call) => call.startsWith("CREATE TABLE IF NOT EXISTS briefready_schema_migrations"))).toBe(true);
@@ -53,6 +53,7 @@ test("applies pending migrations and records them in one transaction", async () 
   expect(fake.calls).toContain("ALTER TABLE analysis_sessions ADD COLUMN IF NOT EXISTS checklist jsonb");
   expect(fake.calls.some((call) => call.startsWith("CREATE TABLE IF NOT EXISTS accounts"))).toBe(true);
   expect(fake.calls.some((call) => call.startsWith("CREATE TABLE IF NOT EXISTS marketplace_projects"))).toBe(true);
+  expect(fake.calls.some((call) => call.startsWith("CREATE TABLE IF NOT EXISTS project_clarifications"))).toBe(true);
   expect(fake.calls.some((call) => call.startsWith("INSERT INTO briefready_schema_migrations"))).toBe(true);
   expect(fake.calls.at(-1)).toBe("COMMIT");
   expect(fake.isReleased()).toBe(true);
@@ -74,13 +75,13 @@ test("rolls back a failed migration and closes the client and pool", async () =>
 });
 
 test("applies only migrations that are not recorded yet", async () => {
-  const fake = fakePool({ applied: ["0001_analysis_sessions.sql", "0002_checklist_state.sql"] });
+  const fake = fakePool({ applied: ["0001_analysis_sessions.sql", "0002_checklist_state.sql", "0003_marketplace.sql"] });
   const applied = await runMigrations({
     connectionString: directUrl,
     createPool: () => fake.pool,
   });
 
-  expect(applied).toEqual(["0003_marketplace.sql"]);
+  expect(applied).toEqual(["0004_project_clarifications.sql"]);
   expect(fake.calls.some((call) => call.startsWith("CREATE TABLE IF NOT EXISTS analysis_sessions"))).toBe(false);
   expect(fake.calls.at(-1)).toBe("COMMIT");
   expect(fake.isReleased()).toBe(true);
